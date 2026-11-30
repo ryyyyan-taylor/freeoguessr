@@ -139,6 +139,8 @@ export function LobbyView({ roomCode }: Props) {
 
       <RulesPanel roomCode={roomCode} identity={identity} room={room} isHost={isHost} />
 
+      <LeaderboardPanel room={room} />
+
       {isHost ? (
         <StartGameButton roomCode={roomCode} identity={identity} />
       ) : (
@@ -357,6 +359,78 @@ function RulesPanel({
         Private (hide from the open-room list)
       </label>
       {error && <p className="text-red-600 text-sm">{error}</p>}
+    </div>
+  );
+}
+
+interface LeaderboardEntry {
+  name: string;
+  score: number;
+  playedAt: string;
+}
+
+function LeaderboardPanel({ room }: { room: Room }) {
+  const [boards, setBoards] = useState<{ key: string; highest: LeaderboardEntry[]; lowest: LeaderboardEntry[] } | null>(
+    null
+  );
+  const scoringMode = parseFilter(room.locationFilter)?.kind === "country" ? "distance" : room.scoringMode;
+  const params = new URLSearchParams({
+    filter: room.locationFilter ?? "",
+    rounds: String(room.roundCount),
+    scoring: scoringMode,
+  });
+  const key = params.toString();
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/leaderboard?${key}`).then(async (res) => {
+      if (!res.ok || cancelled) return;
+      const data = await res.json();
+      if (!cancelled) setBoards({ key, ...data });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+
+  const current = boards?.key === key ? boards : null;
+  return (
+    <div className="w-full max-w-md rounded-lg border p-4 flex flex-col gap-3 dark:border-zinc-700">
+      <div>
+        <h2 className="font-semibold">Leaderboard</h2>
+        <p className="text-xs text-zinc-500">
+          {filterLabel(room.locationFilter)} · {room.roundCount} {room.roundCount === 1 ? "round" : "rounds"} ·{" "}
+          {SCORING_MODE_LABELS[scoringMode]}
+        </p>
+      </div>
+      {!current ? (
+        <p className="text-sm text-zinc-500">Loading…</p>
+      ) : current.highest.length === 0 ? (
+        <p className="text-sm text-zinc-500">No finished games with these settings yet.</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-4">
+          <LeaderboardList title="Highest" entries={current.highest} />
+          <LeaderboardList title="Lowest" entries={current.lowest} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LeaderboardList({ title, entries }: { title: string; entries: LeaderboardEntry[] }) {
+  return (
+    <div>
+      <h3 className="text-sm font-medium mb-1">{title}</h3>
+      <ol className="text-sm flex flex-col gap-0.5">
+        {entries.map((e, i) => (
+          <li key={i} className="flex justify-between gap-2" title={new Date(e.playedAt).toLocaleDateString()}>
+            <span className="truncate">
+              <span className="text-zinc-500">{i + 1}.</span> {e.name}
+            </span>
+            <span className="font-mono">{e.score.toLocaleString()}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
