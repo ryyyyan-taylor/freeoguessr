@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadMapsLibrary } from "@/lib/google-maps";
 
 // Google bills a Dynamic Street View load each time a StreetViewPanorama is
@@ -11,6 +11,7 @@ export function StreetView({ panoId, resetKey }: { panoId: string | null; resetK
   const containerRef = useRef<HTMLDivElement>(null);
   const panoramaRef = useRef<google.maps.StreetViewPanorama | null>(null);
   const panoIdRef = useRef(panoId);
+  const [heading, setHeading] = useState(0);
 
   useEffect(() => {
     panoIdRef.current = panoId;
@@ -35,9 +36,12 @@ export function StreetView({ panoId, resetKey }: { panoId: string | null; resetK
         imageDateControl: false,
         linksControl: true,
         clickToGo: true,
-        panControl: true,
+        // Google hides its compass on touch and small screens; we draw our own.
+        panControl: false,
         zoomControl: true,
       });
+      const panorama = panoramaRef.current;
+      panorama.addListener("pov_changed", () => setHeading(panorama.getPov().heading));
     });
     return () => {
       cancelled = true;
@@ -53,5 +57,22 @@ export function StreetView({ panoId, resetKey }: { panoId: string | null; resetK
     panorama.setZoom(0);
   }, [panoId, resetKey]);
 
-  return <div ref={containerRef} className="absolute inset-0" />;
+  return (
+    <>
+      <div ref={containerRef} className="absolute inset-0" />
+      <button
+        onClick={() => panoramaRef.current?.setPov({ ...panoramaRef.current.getPov(), heading: 0 })}
+        title="Face north"
+        className="absolute bottom-3 left-3 z-10 h-14 w-14 rounded-full bg-black/70 shadow hover:bg-black"
+      >
+        <svg viewBox="-50 -50 100 100" className="h-full w-full" style={{ transform: `rotate(${-heading}deg)` }}>
+          <polygon points="0,-28 8,0 -8,0" fill="#e11d48" />
+          <polygon points="0,28 8,0 -8,0" fill="#e4e4e7" />
+          <text y="-31" textAnchor="middle" fontSize="14" fontWeight="bold" fill="white" dominantBaseline="text-after-edge">
+            N
+          </text>
+        </svg>
+      </button>
+    </>
+  );
 }
