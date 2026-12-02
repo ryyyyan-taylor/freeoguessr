@@ -44,3 +44,21 @@ body {
 .wiki-race-forfeit-flash {
   animation: wiki-race-forfeit-flash 1.6s ease-in-out;
 }
+
+@keyframes deadline-flash {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 0 rgb(239 68 68 / 0);
+  }
+  15%,
+  55% {
+    box-shadow: inset 0 0 120px 24px rgb(239 68 68 / 0.85);
+  }
+  35% {
+    box-shadow: inset 0 0 60px 8px rgb(239 68 68 / 0.4);
+  }
+}
+
+.deadline-flash {
+  animation: deadline-flash 1.8s ease-in-out forwards;
+}

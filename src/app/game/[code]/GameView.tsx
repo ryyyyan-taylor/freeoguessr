@@ -240,6 +240,20 @@ function GameScreen({
   );
   const guessLocked = Boolean(myGuess) || (lockedRoundId !== null && lockedRoundId === roundId);
 
+  // Flash the screen edges when an opponent's guess pulls the deadline in.
+  const deadlineAt = round?.deadlineAt;
+  const [seenDeadline, setSeenDeadline] = useState({ roundId, deadlineAt });
+  const [deadlineFlashKey, setDeadlineFlashKey] = useState(0);
+  if (seenDeadline.roundId !== roundId || seenDeadline.deadlineAt !== deadlineAt) {
+    const pulledIn =
+      seenDeadline.roundId === roundId &&
+      deadlineAt !== undefined &&
+      seenDeadline.deadlineAt !== undefined &&
+      Date.parse(deadlineAt) < Date.parse(seenDeadline.deadlineAt);
+    if (pulledIn && roundActive && !guessLocked) setDeadlineFlashKey((k) => k + 1);
+    setSeenDeadline({ roundId, deadlineAt });
+  }
+
   // Space locks in a placed pin, like GeoGuessr.
   const canGuess = round?.status === "active" && pin !== null && !guessLocked;
   useEffect(() => {
@@ -343,6 +357,9 @@ function GameScreen({
             <HudBox label="Score" value={myTotal.toLocaleString()} />
             <HudBox label="Time" value={formatClock(msLeft)} urgent={msLeft <= 10_000} />
           </div>
+          {deadlineFlashKey > 0 && (
+            <div key={deadlineFlashKey} className="deadline-flash pointer-events-none absolute inset-0 z-30" />
+          )}
           <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-2">
             <div className="flex flex-wrap justify-end gap-1">
               {players
