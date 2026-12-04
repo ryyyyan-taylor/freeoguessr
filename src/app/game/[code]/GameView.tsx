@@ -217,6 +217,10 @@ function GameScreen({
   const now = useNow(250) + clockOffset;
   const roundActive = round?.status === "active";
   const msLeft = round ? new Date(round.deadlineAt).getTime() - now : 0;
+  // Latched per round so clock-offset jitter can't un-expire it.
+  const [expiredRoundId, setExpiredRoundId] = useState<string | null>(null);
+  if (roundActive && msLeft <= 0 && roundId && expiredRoundId !== roundId) setExpiredRoundId(roundId);
+  const timeUp = roundId !== undefined && expiredRoundId === roundId;
 
   // Locks the guess in on screen immediately; the response carries the
   // fresh snapshot (with results, if this guess ended the round), so
@@ -255,7 +259,7 @@ function GameScreen({
   }
 
   // Space locks in a placed pin, like GeoGuessr.
-  const canGuess = round?.status === "active" && pin !== null && !guessLocked;
+  const canGuess = round?.status === "active" && pin !== null && !guessLocked && !timeUp;
   useEffect(() => {
     if (!canGuess || !round || !pin) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -271,21 +275,18 @@ function GameScreen({
 
   // When time runs out: submit a placed-but-unconfirmed pin, then ask the
   // server to end the round, retrying until it does.
-  const expiredRoundRef = useRef<string | null>(null);
   const pinRef = useRef(pin);
   const myGuessRef = useRef(myGuess);
   useEffect(() => {
     pinRef.current = pin;
     myGuessRef.current = myGuess;
   });
-  const timeUp = roundActive && msLeft <= 0;
   useEffect(() => {
-    if (!timeUp || !round || expiredRoundRef.current === round.id) return;
-    expiredRoundRef.current = round.id;
+    if (!timeUp || !roundId) return;
     let stopped = false;
     let retry: ReturnType<typeof setTimeout>;
     (async () => {
-      if (pinRef.current && !myGuessRef.current) await submitGuess(pinRef.current, round.id);
+      if (pinRef.current && !myGuessRef.current) await submitGuess(pinRef.current, roundId);
       const tick = async () => {
         if (stopped) return;
         const res = await post(`/api/rooms/${roomCode}/tick`, identity);
@@ -298,7 +299,7 @@ function GameScreen({
       stopped = true;
       clearTimeout(retry);
     };
-  }, [timeUp, round, roomCode, identity, submitGuess]);
+  }, [timeUp, roundId, roomCode, identity, submitGuess]);
 
   async function hostAction(path: string, body: Record<string, unknown> = {}) {
     setBusy(true);
@@ -400,7 +401,7 @@ function GameScreen({
           <GameMap
             mode={phase === "guessing" ? "guess" : "results"}
             pin={pin}
-            onPick={guessLocked ? ignorePick : setPin}
+            onPick={guessLocked || timeUp ? ignorePick : setPin}
             results={roundResults}
             startBounds={regionFor(game.locationFilter)?.bounds ?? null}
           />
@@ -416,7 +417,7 @@ function GameScreen({
         {phase === "guessing" && (
           <button
             onClick={() => pin && round && submitGuess(pin, round.id)}
-            disabled={!pin || guessLocked}
+            disabled={!pin || guessLocked || timeUp}
             className="rounded-full bg-green-600 py-2 font-semibold text-white disabled:bg-zinc-600 disabled:text-zinc-300"
           >
             {myGuess

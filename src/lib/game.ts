@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 // Once anyone guesses, everyone else has this long to get theirs in.
 export const GUESS_LOCK_SECONDS = 10;
 // Accepts guesses this long past the deadline, to absorb request latency
-// for a guess the client sent just as its timer hit zero.
+// for a guess the client sent just as its timer hit zero. Mirrored in
+// finish_round_if_done (supabase/migrations/0008).
 export const GUESS_GRACE_MS = 1500;
 
 // The game's Postgres functions (supabase/migrations/0002) return either
