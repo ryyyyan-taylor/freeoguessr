@@ -15,7 +15,8 @@ export interface RoomSnapshot {
 
 // Everything a screen needs to render a room, in two parallel batches of
 // queries. Pass credentials to also get your own guess while a round is
-// open, and the panorama.
+// open, and the panorama. Finished rounds carry their panorama for anyone,
+// since the location is public by then.
 export async function buildSnapshot(
   supabase: SupabaseClient,
   roomCode: string,
@@ -44,19 +45,13 @@ export async function buildSnapshot(
   let panoId: string | null = null;
 
   if (latestGame) {
-    const [{ data: gamePlayers }, { data: rounds }, { data: guesses }, { data: currentAnswer }] = await Promise.all([
+    const [{ data: gamePlayers }, { data: rounds }, { data: guesses }, { data: answers }] = await Promise.all([
       supabase.from("game_players").select("*").eq("game_id", latestGame.id),
       supabase.from("rounds").select("*").eq("game_id", latestGame.id).order("round_number", { ascending: true }),
       supabase.from("guesses").select("*, rounds!inner(game_id)").eq("rounds.game_id", latestGame.id),
-      me
-        ? supabase
-            .from("round_answers")
-            .select("pano_id, rounds!inner(game_id, round_number)")
-            .eq("rounds.game_id", latestGame.id)
-            .eq("rounds.round_number", latestGame.current_round)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
+      supabase.from("round_answers").select("round_id, pano_id, rounds!inner(game_id)").eq("rounds.game_id", latestGame.id),
     ]);
+    const panoFor = (roundId: string) => answers?.find((a) => a.round_id === roundId)?.pano_id ?? null;
 
     const roundSnapshots: RoundSnapshot[] = (rounds ?? []).map((r) => {
       const finished = r.status === "finished";
@@ -70,7 +65,7 @@ export async function buildSnapshot(
         deadlineAt: r.deadline_at,
         answer:
           finished && r.answer_lat !== null
-            ? { lat: r.answer_lat, lng: r.answer_lng, country: r.answer_country }
+            ? { lat: r.answer_lat, lng: r.answer_lng, country: r.answer_country, panoId: panoFor(r.id) }
             : null,
         guesses: visible.map(
           (g): Guess => ({
@@ -103,7 +98,8 @@ export async function buildSnapshot(
     };
 
     if (me && gamePlayers?.some((gp) => gp.player_id === me.id)) {
-      panoId = currentAnswer?.pano_id ?? null;
+      const currentRound = rounds?.find((r) => r.round_number === latestGame.current_round);
+      panoId = currentRound ? panoFor(currentRound.id) : null;
     }
   }
 

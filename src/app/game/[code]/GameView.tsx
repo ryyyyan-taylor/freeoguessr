@@ -202,6 +202,8 @@ function GameScreen({
   const [mapExpanded, setMapExpanded] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [showFinal, setShowFinal] = useState(false);
+  // A finished round's panorama, reopened from the results.
+  const [reviewPanoId, setReviewPanoId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -212,6 +214,7 @@ function GameScreen({
     setPinRoundId(roundId);
     setPin(null);
     setMapExpanded(false);
+    setReviewPanoId(null);
   }
 
   const now = useNow(250) + clockOffset;
@@ -314,6 +317,11 @@ function GameScreen({
     return true;
   }
 
+  const openReview = useCallback((id: string) => {
+    setReviewPanoId(id);
+    setResetKey((k) => k + 1);
+  }, []);
+
   async function playAgain() {
     if (await hostAction(`/api/rooms/${roomCode}/reset`)) await hostAction(`/api/rooms/${roomCode}/start`);
   }
@@ -325,6 +333,7 @@ function GameScreen({
       r.answer
         ? {
             answer: r.answer,
+            panoId: r.answer.panoId,
             guesses: r.guesses.map((g) => ({
               position: { lat: g.lat, lng: g.lng },
               label: nameFor(g.playerId).charAt(0).toUpperCase(),
@@ -338,6 +347,7 @@ function GameScreen({
 
   const phase: "guessing" | "results" | "final" =
     showFinal && game.status === "finished" ? "final" : roundActive ? "guessing" : "results";
+  const reviewing = phase !== "guessing" && reviewPanoId !== null;
   const isLastRound = game.currentRound >= game.roundCount;
   const guessedIds = new Set(game.players.filter((p) => p.lastGuessedRound >= game.currentRound).map((p) => p.playerId));
   const standings = [...game.players].sort((a, b) => b.totalScore - a.totalScore);
@@ -345,9 +355,26 @@ function GameScreen({
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-zinc-900">
       {/* Kept mounted across rounds so it's only ever created once. */}
-      <div className={phase === "guessing" ? "" : "invisible"}>
-        <StreetView panoId={panoId} resetKey={resetKey} />
+      <div className={phase === "guessing" || reviewing ? "" : "invisible"}>
+        <StreetView panoId={reviewing ? reviewPanoId : panoId} resetKey={resetKey} />
       </div>
+
+      {reviewing && (
+        <div className="absolute left-3 top-3 z-10 flex gap-2">
+          <button
+            onClick={() => setReviewPanoId(null)}
+            className="rounded bg-black/70 px-3 py-1 text-sm text-white hover:bg-black"
+          >
+            Back to results
+          </button>
+          <button
+            onClick={() => setResetKey((k) => k + 1)}
+            className="rounded bg-black/70 px-3 py-1 text-sm text-white hover:bg-black"
+          >
+            Return to start
+          </button>
+        </div>
+      )}
 
       {phase === "guessing" && (
         <>
@@ -394,7 +421,7 @@ function GameScreen({
             ? `group absolute bottom-3 right-3 z-10 flex flex-col gap-2 transition-all ${
                 mapExpanded ? "h-[70vh] w-[min(56rem,calc(100vw-1.5rem))]" : "h-56 w-80 hover:h-[60vh] hover:w-[min(48rem,calc(100vw-1.5rem))]"
               }`
-            : "absolute inset-x-0 top-0 z-10 h-[55vh]"
+            : `absolute inset-x-0 top-0 z-10 h-[55vh] ${reviewing ? "invisible" : ""}`
         }
       >
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg h-full">
@@ -404,6 +431,7 @@ function GameScreen({
             onPick={guessLocked || timeUp ? ignorePick : setPin}
             results={roundResults}
             startBounds={regionFor(game.locationFilter)?.bounds ?? null}
+            onAnswerClick={openReview}
           />
           {phase === "guessing" && (
             <button
@@ -432,7 +460,7 @@ function GameScreen({
         {phase === "guessing" && actionError && <p className="text-sm text-red-400">{actionError}</p>}
       </div>
 
-      {phase === "results" && round && (
+      {phase === "results" && round && !reviewing && (
         <ResultsPanel>
           <h2 className="text-xl font-bold">
             Round {round.roundNumber} of {game.roundCount}
@@ -448,6 +476,7 @@ function GameScreen({
               : "You didn't guess in time: 0 points"}
           </p>
           <ScoreBar score={myGuess?.score ?? 0} />
+          {round.answer?.panoId && <p className="text-xs text-zinc-500">Click the green flag to revisit the location.</p>}
           <table className="w-full text-sm">
             <thead className="text-left text-zinc-500">
               <tr>
@@ -492,7 +521,7 @@ function GameScreen({
         </ResultsPanel>
       )}
 
-      {phase === "final" && (
+      {phase === "final" && !reviewing && (
         <ResultsPanel>
           <h2 className="text-xl font-bold">Final results</h2>
           <table className="w-full text-sm">
@@ -500,11 +529,24 @@ function GameScreen({
               <tr>
                 <th className="py-1">#</th>
                 <th>Player</th>
-                {game.rounds.map((r) => (
-                  <th key={r.id} className="text-right">
-                    R{r.roundNumber}
-                  </th>
-                ))}
+                {game.rounds.map((r) => {
+                  const roundPano = r.answer?.panoId;
+                  return (
+                    <th key={r.id} className="text-right">
+                      {roundPano ? (
+                        <button
+                          onClick={() => openReview(roundPano)}
+                          title="Open Street View"
+                          className="underline decoration-dotted hover:text-black dark:hover:text-white"
+                        >
+                          R{r.roundNumber}
+                        </button>
+                      ) : (
+                        `R${r.roundNumber}`
+                      )}
+                    </th>
+                  );
+                })}
                 <th className="text-right">Total</th>
               </tr>
             </thead>

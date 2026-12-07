@@ -51,7 +51,7 @@ export interface RoundSnapshot {
   startedAt: string;
   deadlineAt: string;
   // Null while the round is active.
-  answer: { lat: number; lng: number; country: string | null } | null;
+  answer: { lat: number; lng: number; country: string | null; panoId: string | null } | null;
   // Only filled once the round is finished (every player's guess), or with
   // just the requesting player's own guess while it's still active.
   guesses: Guess[];

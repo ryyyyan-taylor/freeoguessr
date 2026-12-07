@@ -13,6 +13,7 @@ export interface MapGuess {
 
 export interface MapRound {
   answer: LatLng;
+  panoId: string | null;
   guesses: MapGuess[];
 }
 
@@ -27,6 +28,8 @@ interface Props {
   // Where the guess map starts each round: the filtered region, or the
   // whole world when null.
   startBounds: RegionBounds | null;
+  // Clicking an answer flag in results mode.
+  onAnswerClick: (panoId: string) => void;
 }
 
 const WORLD_VIEW = { center: { lat: 20, lng: 0 }, zoom: 1 };
@@ -40,16 +43,18 @@ function dot(color: string, label: string) {
 
 // One map instance for the whole game (each `new Map` is a billed map
 // load); switching modes only changes what's drawn on it.
-export function GameMap({ mode, pin, onPick, results, startBounds }: Props) {
+export function GameMap({ mode, pin, onPick, results, startBounds, onAnswerClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const onPickRef = useRef(onPick);
+  const onAnswerClickRef = useRef(onAnswerClick);
   const modeRef = useRef(mode);
 
   useEffect(() => {
     onPickRef.current = onPick;
+    onAnswerClickRef.current = onAnswerClick;
     modeRef.current = mode;
-  }, [onPick, mode]);
+  }, [onPick, onAnswerClick, mode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -128,7 +133,16 @@ export function GameMap({ mode, pin, onPick, results, startBounds }: Props) {
             glyphColor: "white",
             glyph: results.length > 1 ? String(index + 1) : "",
           });
-          markers.push(new AdvancedMarkerElement({ map, position: round.answer, content: flag.element }));
+          const { panoId } = round;
+          const answerMarker = new AdvancedMarkerElement({
+            map,
+            position: round.answer,
+            content: flag.element,
+            gmpClickable: panoId !== null,
+            title: panoId ? "Open Street View" : "",
+          });
+          if (panoId) answerMarker.addEventListener("gmp-click", () => onAnswerClickRef.current(panoId));
+          markers.push(answerMarker);
           bounds.extend(round.answer);
           for (const guess of round.guesses) {
             markers.push(
