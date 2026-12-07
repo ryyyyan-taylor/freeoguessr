@@ -356,7 +356,11 @@ function GameScreen({
     <div className="relative h-dvh w-full overflow-hidden bg-zinc-900">
       {/* Kept mounted across rounds so it's only ever created once. */}
       <div className={phase === "guessing" || reviewing ? "" : "invisible"}>
-        <StreetView panoId={reviewing ? reviewPanoId : panoId} resetKey={resetKey} />
+        <StreetView
+          panoId={reviewing ? reviewPanoId : panoId}
+          resetKey={resetKey}
+          frozen={phase === "guessing" && game.movement === "no-move"}
+        />
       </div>
 
       {reviewing && (
@@ -403,12 +407,14 @@ function GameScreen({
                   </span>
                 ))}
             </div>
-            <button
-              onClick={() => setResetKey((k) => k + 1)}
-              className="rounded bg-black/70 px-3 py-1 text-sm text-white hover:bg-black"
-            >
-              Return to start
-            </button>
+            {game.movement === "free" && (
+              <button
+                onClick={() => setResetKey((k) => k + 1)}
+                className="rounded bg-black/70 px-3 py-1 text-sm text-white hover:bg-black"
+              >
+                Return to start
+              </button>
+            )}
           </div>
         </>
       )}

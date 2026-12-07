@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { withErrorHandling } from "@/lib/api-route";
 import { isValidFilter, parseFilter } from "@/lib/regions";
-import { SCORING_MODES } from "@/lib/rules";
+import { isMovement, SCORING_MODES } from "@/lib/rules";
 
 const BOARD_SIZE = 5;
 
@@ -11,7 +11,13 @@ export const GET = withErrorHandling(async (request: Request) => {
   const filter = searchParams.get("filter") || null;
   const rounds = Number(searchParams.get("rounds"));
   const scoring = searchParams.get("scoring");
-  if (!isValidFilter(filter) || !Number.isInteger(rounds) || !SCORING_MODES.includes(scoring ?? "")) {
+  const movement = searchParams.get("movement") ?? "free";
+  if (
+    !isValidFilter(filter) ||
+    !Number.isInteger(rounds) ||
+    !SCORING_MODES.includes(scoring ?? "") ||
+    !isMovement(movement)
+  ) {
     return NextResponse.json({ error: "Invalid leaderboard" }, { status: 400 });
   }
   // Single-country games are always scored by distance (see start_game).
@@ -22,7 +28,8 @@ export const GET = withErrorHandling(async (request: Request) => {
       .from("leaderboard_entries")
       .select("player_name, score, created_at")
       .eq("round_count", rounds)
-      .eq("scoring_mode", scoringMode);
+      .eq("scoring_mode", scoringMode)
+      .eq("movement", movement);
     return (filter ? query.eq("location_filter", filter) : query.is("location_filter", null))
       .order("score", { ascending })
       .order("created_at", { ascending: true })

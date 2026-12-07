@@ -13,6 +13,14 @@ export const SCORING_MODE_LABELS: Record<ScoringMode, string> = {
   country: "Country first",
 };
 
+export type Movement = "free" | "no-move";
+export const MOVEMENTS: Record<Movement, { label: string; description: string }> = {
+  free: { label: "Free movement", description: "Move, look around and zoom freely." },
+  "no-move": { label: "No move", description: "The view is frozen: no moving, panning or zooming." },
+};
+export const isMovement = (value: unknown): value is Movement =>
+  typeof value === "string" && Object.hasOwn(MOVEMENTS, value);
+
 // How a game's rounds are split between city, town and rural locations
 // (tiers from the GHSL Degree of Urbanisation; see
 // scripts/generate-locations.mjs). Weights per tier: a 5-round Balanced game

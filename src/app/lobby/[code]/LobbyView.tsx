@@ -9,9 +9,11 @@ import {
   formatSeconds,
   LOCATION_MIXES,
   MAX_ROUNDS,
+  MOVEMENTS,
   ROUND_TIME_OPTIONS,
   SCORING_MODE_LABELS,
   type LocationMix,
+  type Movement,
   type ScoringMode,
 } from "@/lib/rules";
 import { CONTINENTS, countriesByContinent, filterLabel, parseFilter } from "@/lib/regions";
@@ -221,7 +223,10 @@ function RulesPanel({
   // every client (including this one) up to date.
   async function save(
     update: Partial<
-      Pick<Room, "roundCount" | "roundTimeSeconds" | "isPrivate" | "locationFilter" | "scoringMode" | "locationMix">
+      Pick<
+        Room,
+        "roundCount" | "roundTimeSeconds" | "isPrivate" | "locationFilter" | "scoringMode" | "locationMix" | "movement"
+      >
     >
   ) {
     setError(null);
@@ -254,6 +259,9 @@ function RulesPanel({
         </p>
         <p className="text-sm">
           Scoring: <strong>{SCORING_MODE_LABELS[singleCountry ? "distance" : room.scoringMode]}</strong>
+        </p>
+        <p className="text-sm">
+          Movement: <strong>{MOVEMENTS[room.movement].label}</strong>
         </p>
       </div>
     );
@@ -327,6 +335,21 @@ function RulesPanel({
         </span>
       </label>
       <label className="text-sm flex flex-col gap-1">
+        Movement
+        <select
+          value={room.movement}
+          onChange={(e) => save({ movement: e.target.value as Movement })}
+          className={selectClass}
+        >
+          {(Object.keys(MOVEMENTS) as Movement[]).map((movement) => (
+            <option key={movement} value={movement}>
+              {MOVEMENTS[movement].label}
+            </option>
+          ))}
+        </select>
+        <span className="text-xs text-zinc-500">{MOVEMENTS[room.movement].description}</span>
+      </label>
+      <label className="text-sm flex flex-col gap-1">
         Rounds
         <select
           value={room.roundCount}
@@ -378,6 +401,7 @@ function LeaderboardPanel({ room }: { room: Room }) {
     filter: room.locationFilter ?? "",
     rounds: String(room.roundCount),
     scoring: scoringMode,
+    movement: room.movement,
   });
   const key = params.toString();
 
@@ -400,7 +424,7 @@ function LeaderboardPanel({ room }: { room: Room }) {
         <h2 className="font-semibold">Leaderboard</h2>
         <p className="text-xs text-zinc-500">
           {filterLabel(room.locationFilter)} · {room.roundCount} {room.roundCount === 1 ? "round" : "rounds"} ·{" "}
-          {SCORING_MODE_LABELS[scoringMode]}
+          {SCORING_MODE_LABELS[scoringMode]} · {MOVEMENTS[room.movement].label}
         </p>
       </div>
       {!current ? (

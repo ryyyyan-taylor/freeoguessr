@@ -88,6 +88,7 @@ export async function buildSnapshot(
       roundTimeSeconds: latestGame.round_time_seconds,
       locationFilter: latestGame.location_filter,
       scoringMode: latestGame.scoring_mode,
+      movement: latestGame.movement,
       currentRound: latestGame.current_round,
       players: (gamePlayers ?? []).map((gp) => ({
         playerId: gp.player_id,

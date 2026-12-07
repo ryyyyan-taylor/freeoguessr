@@ -1,8 +1,8 @@
 export type RoomStatus = "lobby" | "playing";
 export type GameStatus = "active" | "finished";
 export type RoundStatus = "active" | "finished";
-export type { LocationMix, ScoringMode } from "@/lib/rules";
-import type { LocationMix, ScoringMode } from "@/lib/rules";
+export type { LocationMix, Movement, ScoringMode } from "@/lib/rules";
+import type { LocationMix, Movement, ScoringMode } from "@/lib/rules";
 
 // Shapes returned by our own API routes (camelCase).
 export interface Player {
@@ -22,6 +22,7 @@ export interface Room {
   locationFilter: string | null;
   scoringMode: ScoringMode;
   locationMix: LocationMix;
+  movement: Movement;
 }
 
 // Returned by GET /api/rooms for the home page's open-room list — already
@@ -64,6 +65,7 @@ export interface GameSnapshot {
   roundTimeSeconds: number;
   locationFilter: string | null;
   scoringMode: ScoringMode;
+  movement: Movement;
   currentRound: number;
   players: { playerId: string; totalScore: number; lastGuessedRound: number }[];
   // Every round played so far, oldest first.
@@ -90,6 +92,7 @@ export interface RoomRow {
   location_filter: string | null;
   scoring_mode: ScoringMode;
   location_mix: LocationMix;
+  movement: Movement;
 }
 
 export interface GameRow {
@@ -129,5 +132,6 @@ export function roomFromRow(row: RoomRow): Room {
     locationFilter: row.location_filter,
     scoringMode: row.scoring_mode,
     locationMix: row.location_mix,
+    movement: row.movement,
   };
 }
