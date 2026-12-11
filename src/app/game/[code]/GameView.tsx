@@ -106,10 +106,24 @@ export function GameView({ roomCode }: { roomCode: string }) {
     if (!gameId) return;
     // Round and game changes (new round, deadline pulled in, round over)
     // need hidden data from the API, so refetch. "Has guessed" flags are
-    // public and patched in place.
+    // public and patched in place, and so is a pulled-in deadline, so the
+    // countdown jumps without waiting on the refetch.
     const channel = subscribeGame(gameId, {
       onGame: () => refresh(),
-      onRound: () => refresh(),
+      onRound: (row) => {
+        setSnapshot((prev) =>
+          prev?.game
+            ? {
+                ...prev,
+                game: {
+                  ...prev.game,
+                  rounds: prev.game.rounds.map((r) => (r.id === row.id ? { ...r, deadlineAt: row.deadline_at } : r)),
+                },
+              }
+            : prev
+        );
+        refresh();
+      },
       onGamePlayer: (row) =>
         setSnapshot((prev) =>
           prev?.game
