@@ -25,6 +25,7 @@ interface Snapshot {
 
 const TICK_RETRY_MS = 2000;
 const REFRESH_BATCH_MS = 50;
+const DRAFT_DEBOUNCE_MS = 250;
 
 function post(path: string, identity: Identity, body: Record<string, unknown> = {}) {
   return fetch(path, {
@@ -227,16 +228,18 @@ function GameScreen({
 
   // Locks the guess in on screen immediately; the response carries the
   // fresh snapshot (with results, if this guess ended the round), so
-  // there's no wait for Realtime.
+  // there's no wait for Realtime. A silent submit keeps the lock on failure:
+  // at zero the pin's draft may already have counted.
   const [lockedRoundId, setLockedRoundId] = useState<string | null>(null);
   const submitGuess = useCallback(
-    async (position: LatLng, forRoundId: string) => {
+    async (position: LatLng, forRoundId: string, silent = false) => {
       setLockedRoundId(forRoundId);
       setActionError(null);
       const requestSeq = beginRequest();
       const res = await post(`/api/rooms/${roomCode}/guess`, identity, { lat: position.lat, lng: position.lng });
       const data = await res.json();
       if (!res.ok) {
+        if (silent) return;
         setLockedRoundId(null);
         setActionError(data.error ?? "Could not submit guess");
         return;
@@ -269,6 +272,16 @@ function GameScreen({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [canGuess, round, pin, submitGuess]);
 
+  // Keep the server's copy of an unsubmitted pin current; if the round ends
+  // before a guess gets through, the server scores this instead.
+  useEffect(() => {
+    if (!pin || !roundActive || guessLocked || timeUp) return;
+    const timer = setTimeout(() => {
+      post(`/api/rooms/${roomCode}/pin`, identity, { lat: pin.lat, lng: pin.lng }).catch(() => {});
+    }, DRAFT_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [pin, roundActive, guessLocked, timeUp, roomCode, identity]);
+
   // When time runs out: submit a placed-but-unconfirmed pin, then ask the
   // server to end the round, retrying until it does.
   const pinRef = useRef(pin);
@@ -282,7 +295,7 @@ function GameScreen({
     let stopped = false;
     let retry: ReturnType<typeof setTimeout>;
     (async () => {
-      if (pinRef.current && !myGuessRef.current) await submitGuess(pinRef.current, roundId);
+      if (pinRef.current && !myGuessRef.current) await submitGuess(pinRef.current, roundId, true).catch(() => {});
       const tick = async () => {
         if (stopped) return;
         const res = await post(`/api/rooms/${roomCode}/tick`, identity);
