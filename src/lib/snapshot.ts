@@ -10,7 +10,6 @@ export interface RoomSnapshot {
   // game. (Anyone with the pano id can look up its location through Google,
   // so this is a speed bump rather than real secrecy — fine among friends.)
   panoId: string | null;
-  serverNow: string;
 }
 
 // Everything a screen needs to render a room, in two parallel batches of
@@ -109,6 +108,5 @@ export async function buildSnapshot(
     players: (players ?? []).map((p) => ({ id: p.id, name: p.name, isHost: p.is_host, connected: p.connected })),
     game,
     panoId,
-    serverNow: new Date().toISOString(),
   };
 }

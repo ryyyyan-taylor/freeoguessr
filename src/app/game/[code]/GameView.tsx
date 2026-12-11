@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useIdentity, type Identity } from "@/lib/identity";
 import { subscribeGame, subscribePlayersTable, subscribeRoomRow, upsertPlayer } from "@/lib/realtime/tables";
 import { useHostFailover } from "@/lib/realtime/presence";
+import { useServerClock } from "@/lib/useServerClock";
 import { PLAYER_COLORS } from "@/lib/google-maps";
 import { formatDistance, SCORING_MODE_LABELS } from "@/lib/rules";
 import { countryName } from "@/lib/country-names";
@@ -20,7 +21,6 @@ interface Snapshot {
   players: Player[];
   game: GameSnapshot | null;
   panoId: string | null;
-  serverNow: string;
 }
 
 const TICK_RETRY_MS = 2000;
@@ -41,9 +41,9 @@ export function GameView({ roomCode }: { roomCode: string }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
   const [error, setError] = useState<string | null>(null);
-  // Server time minus local time, so every client counts down to the same
-  // server-side deadline regardless of its own clock.
-  const [clockOffset, setClockOffset] = useState(0);
+  // Every client counts down to the same server-side deadline regardless of
+  // its own clock.
+  const clockOffset = useServerClock();
 
   // Snapshots arrive from refetches and from guess responses, and can land
   // out of order. Each request takes a sequence number when it starts, and
@@ -55,7 +55,6 @@ export function GameView({ roomCode }: { roomCode: string }) {
     (data: Snapshot, requestSeq: number) => {
       if (requestSeq <= seq.current.applied) return;
       seq.current.applied = requestSeq;
-      setClockOffset(Date.parse(data.serverNow) - Date.now());
       setSnapshot(data);
       setPlayers(data.players);
       if (data.room.status === "lobby") router.replace(`/lobby/${roomCode}`);
@@ -146,7 +145,10 @@ export function GameView({ roomCode }: { roomCode: string }) {
       </div>
     );
   }
-  if (!snapshot?.game) return <div className="flex flex-1 items-center justify-center">Loading…</div>;
+  // Without the clock offset a fast local clock would latch time up early.
+  if (!snapshot?.game || clockOffset === null) {
+    return <div className="flex flex-1 items-center justify-center">Loading…</div>;
+  }
 
   return (
     <GameScreen
